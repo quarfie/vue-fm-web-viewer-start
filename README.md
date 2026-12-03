@@ -233,4 +233,4 @@ import { model } from '@/model'
 - Single-file output via `vite-plugin-singlefile`
 
 For AI-assisted development guidance and project-specific conventions,
-see `.github/copilot-instructions.md`.
+see `AGENTS.md`.
