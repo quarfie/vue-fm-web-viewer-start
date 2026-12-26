@@ -120,7 +120,7 @@ The production build outputs one self-contained `index.html` (inline JS + CSS), 
 
 - `src/fm.js`
   - All FileMaker bridge behavior
-  - Web → FileMaker calls (`fmPerform`)
+  - Web → FileMaker calls (`fmPerform` and `fmPerformAsync`)
   - FileMaker → Web entry point (`setup`)
   - Readiness detection + queue flushing
   - Dev fallback to `devModel.json`
@@ -143,6 +143,13 @@ The production build outputs one self-contained `index.html` (inline JS + CSS), 
 - Objects/arrays are JSON-stringified automatically
 - Calls are queued while FileMaker availability is being probed
 - If FileMaker is not detected before timeout, queued calls are dropped and future calls fail fast (logged) instead of queueing forever
+
+#### `fmPerformAsync(scriptName, param, options)`
+
+- Use when the caller needs the raw `Exit Script` result. Requires FileMaker Pro 26.1 or later.
+- Accepts the same parameters as `fmPerform` and an optional third argument with `option` and `timeoutMs`.
+- Shares the startup queue and rejects on bridge timeout, missing async support, or native failure.
+- Let the caller interpret the result according to the script's contract.
 
 #### `setup(jsonOrObject)`
 

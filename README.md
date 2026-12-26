@@ -132,7 +132,24 @@ fmPerform('My FileMaker Script', param)
 - `param` may be string, object, array, number, boolean, `null`, or `undefined`
 - Objects/arrays are JSON-stringified automatically
 - Calls are queued while FileMaker availability is being probed
-- If FileMaker is not detected before timeout, queued calls are dropped and future calls fail fast (logged) instead of queueing forever
+- If startup times out, the bridge logs and drops queued `fmPerform` calls
+
+When you need the script's result, use `fmPerformAsync` (FileMaker Pro 26.1 or later).
+
+```js
+import { fmPerformAsync } from '@/fm'
+
+const result = await fmPerformAsync('My FileMaker Script', param)
+```
+
+The promise resolves with the raw `Exit Script` result. Parse it with `JSON.parse(result)` only
+when the script returns JSON. Parameters follow the same serialization rules as `fmPerform`.
+The optional third argument accepts FileMaker's `option` and `timeoutMs`, for example
+`{ timeoutMs: 10000 }`. This timeout applies once the native call is dispatched.
+
+Both helpers dispatch queued calls in invocation order. An async call rejects if the startup
+probe times out or the host lacks `PerformScriptAsync`. Native errors, including any FileMaker
+error code, reach the caller's `catch` handler.
 
 ---
 

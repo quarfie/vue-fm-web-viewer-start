@@ -25,9 +25,17 @@ function serializeParam(param) {
   return String(param)
 }
 
-/* ---------- fmPerform with queue + watcher ---------- */
+/* ---------- script calls with startup queue ---------- */
 let bridgeState = 'probing' // probing | ready | unavailable
 const queue = []
+
+async function performWithResult(script, options) {
+  const fm = window.FileMaker
+  if (typeof fm?.PerformScriptAsync !== 'function') {
+    throw new Error('FileMaker.PerformScriptAsync requires FileMaker Pro 26.1 or later')
+  }
+  return fm.PerformScriptAsync(script, options)
+}
 
 function flushQueue() {
   const ps = window.FileMaker?.PerformScript
@@ -35,8 +43,12 @@ function flushQueue() {
 
   bridgeState = 'ready'
   while (queue.length) {
-    const [script, param] = queue.shift()
-    ps.call(window.FileMaker, script, param)
+    const call = queue.shift()
+    if (call.resolve) {
+      call.resolve(performWithResult(call.script, call.options))
+    } else {
+      ps.call(window.FileMaker, call.script, call.param)
+    }
   }
 }
 
@@ -45,8 +57,10 @@ function markUnavailable(reason = 'No FileMaker object detected') {
   bridgeState = 'unavailable'
 
   if (queue.length) {
-    console.error(`Dropping ${queue.length} queued fmPerform call(s): ${reason}`)
-    queue.length = 0
+    console.error(`Dropping ${queue.length} queued FileMaker script call(s): ${reason}`)
+    for (const call of queue.splice(0)) {
+      call.reject?.(new Error(reason))
+    }
   }
 }
 
@@ -71,7 +85,25 @@ export function fmPerform(script, param = '') {
     return
   }
 
-  queue.push([scriptName, serialized])
+  queue.push({ script: scriptName, param: serialized })
+}
+
+export async function fmPerformAsync(script, param = '', options = {}) {
+  const scriptName = String(script)
+  const nativeOptions = { ...options, scriptParam: serializeParam(param) }
+  const fm = window.FileMaker
+  if (typeof fm?.PerformScriptAsync === 'function' || typeof fm?.PerformScript === 'function') {
+    if (queue.length) flushQueue()
+    return performWithResult(scriptName, nativeOptions)
+  }
+
+  if (bridgeState !== 'probing') {
+    throw new Error(`FileMaker bridge unavailable (${scriptName})`)
+  }
+
+  return new Promise((resolve, reject) => {
+    queue.push({ script: scriptName, options: nativeOptions, resolve, reject })
+  })
 }
 
 function watchFileMaker({ intervalMs = 25, timeoutMs = 1500, onReady, onTimeout } = {}) {
